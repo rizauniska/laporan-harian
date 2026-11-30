@@ -361,7 +361,7 @@ async function loadLaporan(tanggal) {
 
     // Apotek
     const a = data.apotek || {};
-    document.getElementById('a-kasAwal').value           = a.kas_awal ? formatNum(a.kas_awal) : '1.000.000';
+    document.getElementById('a-kasAwal').value           = (a.kas_awal !== undefined && a.kas_awal !== null) ? formatNum(a.kas_awal) : '1.000.000';
     document.getElementById('a-resep').value             = a.penjualan_resep ? formatNum(a.penjualan_resep) : '';
     document.getElementById('a-bebas').value             = a.penjualan_bebas ? formatNum(a.penjualan_bebas) : '';
     document.getElementById('a-jmDrZainuddin').value     = a.jm_dr_zainuddin ? formatNum(a.jm_dr_zainuddin) : (a.jm_dokter ? formatNum(a.jm_dokter) : '');
@@ -377,7 +377,7 @@ async function loadLaporan(tanggal) {
 
     // Pendaftaran
     const p = data.pendaftaran || {};
-    document.getElementById('p-kasAwal').value = p.kas_awal ? formatNum(p.kas_awal) : '600.000';
+    document.getElementById('p-kasAwal').value = (p.kas_awal !== undefined && p.kas_awal !== null) ? formatNum(p.kas_awal) : '600.000';
     document.getElementById('p-fisio120').value = p.fisio_120_pasien || '';
     document.getElementById('p-fisio90').value  = p.fisio_90_pasien || '';
     document.getElementById('p-adminPB').value   = p.admin_pasien_baru_count || '';
