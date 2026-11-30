@@ -37,6 +37,29 @@ class HolidayService
         }
     }
 
+    /**
+     * Merge active holidays for any date range into cache without clearing existing entries.
+     */
+    public function ensureRange(DateTimeImmutable $a, DateTimeImmutable $b): void
+    {
+        $from = $a <= $b ? $a : $b;
+        $to   = $a <= $b ? $b : $a;
+
+        $stmt = $this->pdo->prepare("
+            SELECT date, name, description 
+            FROM holidays 
+            WHERE active = 1 AND date BETWEEN :start AND :end
+        ");
+        $stmt->execute([
+            ':start' => $from->format('Y-m-d'),
+            ':end'   => $to->format('Y-m-d')
+        ]);
+
+        foreach ($stmt->fetchAll() as $r) {
+            $this->holidayDates[$r['date']] = $r;
+        }
+    }
+
     public function isHoliday(DateTimeImmutable $date): bool
     {
         return isset($this->holidayDates[$date->format('Y-m-d')]);

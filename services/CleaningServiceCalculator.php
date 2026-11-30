@@ -40,16 +40,18 @@ class CleaningServiceCalculator
             return 0;
         }
 
-        $config = $this->loadConfig();
-        $refDate = new DateTimeImmutable($config['reference_date'] ?? '2026-07-27');
-        $sequence = $config['sequence'] ?? [];
+        $config      = $this->loadConfig();
+        $refDate     = new DateTimeImmutable($config['reference_date'] ?? '2026-07-27');
+        $startOffset = max(0, (int) ($config['start_offset'] ?? 0));
+        $sequence    = $config['sequence'] ?? [];
 
         $cycleLength = array_sum(array_column($sequence, 'days'));
         if ($cycleLength === 0) return 0;
 
-        $workingDaysSinceRef = $this->countWorkingDaysBetween($refDate, $date);
-        $posInCycle = ($workingDaysSinceRef - 1) % $cycleLength;
-        if ($posInCycle < 0) $posInCycle = 0;
+        $this->holidayService->ensureRange($refDate, $date);
+
+        $diffWorkingDays = $this->signedWorkingDaysDiff($refDate, $date);
+        $posInCycle = (($startOffset + $diffWorkingDays) % $cycleLength + $cycleLength) % $cycleLength;
 
         $cumulative = 0;
         foreach ($sequence as $slot) {
@@ -62,20 +64,37 @@ class CleaningServiceCalculator
         return (int) ($sequence[0]['employee_id'] ?? 0);
     }
 
-    private function countWorkingDaysBetween(DateTimeImmutable $from, DateTimeImmutable $to): int
+    /**
+     * Signed working-day offset relative to $refDate.
+     * On $refDate (when working), returns 0.
+     * For $date > $refDate, counts working days in ($refDate, $date] (or minus 1 if $refDate is non-working).
+     * For $date < $refDate, counts negative working days in [$date, $refDate).
+     */
+    private function signedWorkingDaysDiff(DateTimeImmutable $refDate, DateTimeImmutable $date): int
     {
-        $count = 0;
-        $current = $from;
         $oneDay = new DateInterval('P1D');
 
-        while ($current <= $to) {
+        if ($date >= $refDate) {
+            $count = 0;
+            $current = $refDate;
+            while ($current <= $date) {
+                if (!$this->holidayService->isNonWorkingDay($current)) {
+                    $count++;
+                }
+                $current = $current->add($oneDay);
+            }
+            return max(0, $count - 1);
+        }
+
+        $count = 0;
+        $current = $date;
+        while ($current < $refDate) {
             if (!$this->holidayService->isNonWorkingDay($current)) {
                 $count++;
             }
             $current = $current->add($oneDay);
         }
-
-        return $count;
+        return -$count;
     }
 
     public function getDailySchedule(array $employee, DateTimeImmutable $start, DateTimeImmutable $end): array

@@ -25,6 +25,7 @@ try {
 
         $securityEmps = $pdo->query("SELECT id, name FROM employees WHERE schedule_type = 'SECURITY' AND active = 1")->fetchAll();
         $csEmps       = $pdo->query("SELECT id, name FROM employees WHERE schedule_type = 'CLEANING_SERVICE' AND active = 1")->fetchAll();
+        $holidays     = $pdo->query("SELECT date, name FROM holidays WHERE active = 1")->fetchAll();
 
         jsonResponse([
             'success'         => true,
@@ -32,6 +33,7 @@ try {
             'cs_config'       => $csConfig,
             'security_emps'   => $securityEmps,
             'cs_emps'         => $csEmps,
+            'holidays'        => $holidays,
         ]);
     }
 
@@ -69,8 +71,9 @@ try {
         }
 
         if ($type === 'cleaning_service') {
-            $refDate  = trim((string)($body['reference_date'] ?? '2026-07-27'));
-            $sequence = $body['sequence'] ?? [];
+            $refDate     = trim((string)($body['reference_date'] ?? '2026-07-27'));
+            $startOffset = max(0, (int)($body['start_offset'] ?? 0));
+            $sequence    = $body['sequence'] ?? [];
 
             if ($refDate === '' || empty($sequence)) {
                 jsonResponse(['success' => false, 'message' => 'Tanggal referensi dan giliran CS wajib diisi.'], 422);
@@ -86,6 +89,7 @@ try {
 
             $settingService->setValue('cleaning_service.sequence', [
                 'reference_date' => $refDate,
+                'start_offset'   => $startOffset,
                 'sequence'       => $sanitizedSeq,
             ], 'Konfigurasi giliran Cleaning Service');
 

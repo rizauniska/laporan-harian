@@ -122,9 +122,18 @@ declare(strict_types=1);
                   <i class="bi bi-info-circle-fill me-1"></i> Menggunakan <strong>Working-Day Sequence</strong>. Hari Minggu dan Libur Nasional tidak dihitung dan tidak memajukan giliran.
                 </div>
                 <form id="formCS">
-                  <div class="mb-3">
-                    <label class="form-label fw-bold small mb-1">Tanggal Referensi Mulai Giliran</label>
-                    <input type="date" class="form-control form-control-sm" id="csRefDate" required value="2026-07-27" style="max-width: 220px;">
+                  <div class="row g-2 mb-3">
+                    <div class="col-sm-5">
+                      <label class="form-label fw-bold small mb-1" for="csRefDate">Tanggal Referensi</label>
+                      <input type="date" class="form-control form-control-sm" id="csRefDate" required value="2026-07-27">
+                    </div>
+                    <div class="col-sm-7">
+                      <label class="form-label fw-bold small mb-1" for="csStartOffset">Posisi Awal pada Tanggal Referensi</label>
+                      <select class="form-select form-select-sm" id="csStartOffset"></select>
+                    </div>
+                  </div>
+                  <div class="form-text small text-muted mb-3">
+                    <i class="bi bi-lightbulb text-warning me-1"></i>Jika giliran ke-2 karyawan bertepatan dengan awal periode (misal masuk 26 Nov &amp; lanjut 27 Nov), pilih <strong>Hari ke-2</strong> pada tanggal referensi 27 Nov, atau isi tanggal referensi 26 Nov dengan <strong>Hari ke-1</strong>.
                   </div>
 
                   <div class="table-responsive">
@@ -141,6 +150,12 @@ declare(strict_types=1);
                       </tbody>
                     </table>
                   </div>
+
+                  <div class="mb-3 p-2 rounded border bg-light">
+                    <div class="small fw-bold text-muted mb-2"><i class="bi bi-eye me-1 text-info"></i>Pratinjau Giliran (H-1 s/d H+6 dari Tanggal Referensi)</div>
+                    <div id="csPreviewList" class="d-flex flex-wrap gap-1 small"></div>
+                  </div>
+
                   <button type="submit" class="btn btn-info btn-sm fw-bold text-dark w-100">
                     <i class="bi bi-save me-1"></i> Simpan Konfigurasi Cleaning Service
                   </button>
@@ -209,6 +224,7 @@ declare(strict_types=1);
 let dtPeriods = null;
 let securityEmps = [];
 let csEmps = [];
+let activeHolidays = {};
 const modalPeriodEl = document.getElementById('modalPeriod');
 const modalPeriod = new bootstrap.Modal(modalPeriodEl);
 
@@ -235,6 +251,8 @@ async function loadSettings() {
 
     securityEmps = json.security_emps || [];
     csEmps = json.cs_emps || [];
+    activeHolidays = {};
+    (json.holidays || []).forEach(h => { activeHolidays[h.date] = h.name; });
 
     renderSecurityForm(json.security_config);
     renderCSForm(json.cs_config);
@@ -278,6 +296,111 @@ function renderSecurityForm(config) {
   document.getElementById('tbodySecPattern').innerHTML = html;
 }
 
+function getCSSequenceFromDOM() {
+  const sequence = [];
+  document.querySelectorAll('#tbodyCSSlot tr').forEach(r => {
+    const sel = r.querySelector('.cs-emp');
+    const empId = parseInt(sel.value) || 0;
+    const empName = empId ? (sel.options[sel.selectedIndex]?.text || '-') : 'Belum dipilih';
+    const days = Math.max(1, parseInt(r.querySelector('.cs-days').value) || 2);
+    sequence.push({ employee_id: empId, name: empName, days });
+  });
+  return sequence;
+}
+
+function rebuildCSStartOffsetOptions(preferredOffset = null) {
+  const sel = document.getElementById('csStartOffset');
+  const prevVal = preferredOffset !== null ? preferredOffset : (parseInt(sel.value) || 0);
+  const seq = getCSSequenceFromDOM();
+  let html = '';
+  let offset = 0;
+
+  seq.forEach((slot, idx) => {
+    for (let d = 1; d <= slot.days; d++) {
+      html += `<option value="${offset}">Giliran ${idx + 1}: ${slot.name} — Hari ke-${d}</option>`;
+      offset++;
+    }
+  });
+
+  sel.innerHTML = html;
+  const maxOffset = Math.max(0, offset - 1);
+  sel.value = String(Math.min(Math.max(0, prevVal), maxOffset));
+  renderCSPreview();
+}
+
+function isNonWorkingCS(dateObj) {
+  if (dateObj.getDay() === 0) return 'Minggu';
+  const ymd = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(dateObj.getDate()).padStart(2, '0')}`;
+  if (activeHolidays[ymd]) return activeHolidays[ymd];
+  return null;
+}
+
+function renderCSPreview() {
+  const container = document.getElementById('csPreviewList');
+  const refStr = document.getElementById('csRefDate').value;
+  if (!refStr) { container.innerHTML = ''; return; }
+
+  const seq = getCSSequenceFromDOM();
+  const cycleLength = seq.reduce((s, x) => s + x.days, 0);
+  if (cycleLength === 0) { container.innerHTML = ''; return; }
+
+  const startOffset = parseInt(document.getElementById('csStartOffset').value) || 0;
+  const refDate = new Date(refStr + 'T00:00:00');
+  const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+  const resolveByOffset = (diffWorking) => {
+    const pos = ((startOffset + diffWorking) % cycleLength + cycleLength) % cycleLength;
+    let cum = 0;
+    for (const slot of seq) {
+      cum += slot.days;
+      if (pos < cum) return slot.name;
+    }
+    return seq[0]?.name || '-';
+  };
+
+  let html = '';
+  for (let delta = -1; delta <= 6; delta++) {
+    const cur = new Date(refDate);
+    cur.setDate(cur.getDate() + delta);
+
+    const nonWorkReason = isNonWorkingCS(cur);
+    const labelTgl = `${dayNames[cur.getDay()]}, ${cur.getDate()} ${monthNames[cur.getMonth()]}`;
+    const isRef = delta === 0;
+
+    let badgeHtml = '';
+    if (nonWorkReason) {
+      badgeHtml = `<span class="badge bg-secondary-subtle text-secondary border">${labelTgl}: Libur (${nonWorkReason})</span>`;
+    } else {
+      // Hitung working days diff dari refDate ke cur
+      let diffWorking = 0;
+      if (cur >= refDate) {
+        let count = 0;
+        const tmp = new Date(refDate);
+        while (tmp <= cur) {
+          if (!isNonWorkingCS(tmp)) count++;
+          tmp.setDate(tmp.getDate() + 1);
+        }
+        diffWorking = Math.max(0, count - 1);
+      } else {
+        let count = 0;
+        const tmp = new Date(cur);
+        while (tmp < refDate) {
+          if (!isNonWorkingCS(tmp)) count++;
+          tmp.setDate(tmp.getDate() + 1);
+        }
+        diffWorking = -count;
+      }
+      const assigned = resolveByOffset(diffWorking);
+      const cls = isRef ? 'bg-info text-dark border border-dark' : 'bg-white text-dark border';
+      badgeHtml = `<span class="badge ${cls} fw-normal">${isRef ? '<strong>' : ''}${labelTgl}: <strong>${assigned}</strong>${isRef ? '</strong>' : ''}</span>`;
+    }
+    html += badgeHtml;
+  }
+
+  container.innerHTML = html;
+}
+
 function renderCSForm(config) {
   document.getElementById('csRefDate').value = config.reference_date || '2026-07-27';
   const sequence = config.sequence || [
@@ -307,7 +430,17 @@ function renderCSForm(config) {
     `;
   }
   document.getElementById('tbodyCSSlot').innerHTML = html;
+
+  rebuildCSStartOffsetOptions(parseInt(config.start_offset) || 0);
+
+  document.querySelectorAll('#tbodyCSSlot .cs-emp, #tbodyCSSlot .cs-days').forEach(el => {
+    el.addEventListener('change', () => rebuildCSStartOffsetOptions());
+    el.addEventListener('input', () => rebuildCSStartOffsetOptions());
+  });
 }
+
+document.getElementById('csRefDate').addEventListener('change', renderCSPreview);
+document.getElementById('csStartOffset').addEventListener('change', renderCSPreview);
 
 function renderEmpOptions(emps, selectedId) {
   let opts = '<option value="">-- Pilih --</option>';
@@ -364,6 +497,7 @@ document.getElementById('formCS').addEventListener('submit', async (e) => {
   const payload = {
     type: 'cleaning_service',
     reference_date: document.getElementById('csRefDate').value,
+    start_offset: parseInt(document.getElementById('csStartOffset').value) || 0,
     sequence: sequence,
   };
 
