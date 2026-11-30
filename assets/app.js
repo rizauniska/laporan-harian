@@ -184,9 +184,9 @@ function calcPendaftaran() {
 // DYNAMIC ITEM HANDLERS (Lab & Pengeluaran)
 // ---------------------------------------------------------------
 
-function addApotekExp(ket = '', nominal = '') {
+function addExpItem(listId, addFn, ket = '', nominal = '', focusInput = false) {
   const id = ++expCounter;
-  const list = document.getElementById('a-expList');
+  const list = document.getElementById(listId);
   const div = document.createElement('div');
   div.className = 'input-group input-group-sm mb-2 exp-item';
   div.dataset.id = id;
@@ -197,23 +197,42 @@ function addApotekExp(ket = '', nominal = '') {
     <button class="btn btn-outline-danger" type="button" onclick="this.closest('.exp-item').remove(); markDirty();"><i class="bi bi-x"></i></button>
   `;
   list.appendChild(div);
+
+  const namaInp = div.querySelector('.exp-nama');
+  const nominalInp = div.querySelector('.exp-nominal');
+
+  namaInp.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (parseVal(nominalInp.value) <= 0) {
+        nominalInp.focus();
+      } else {
+        addFn('', '', true);
+      }
+    }
+  });
+
+  nominalInp.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (parseVal(this.value) <= 0) return;
+      addFn('', '', true);
+    }
+  });
+
+  if (focusInput) {
+    requestAnimationFrame(() => namaInp.focus());
+  }
+
   calcAll();
 }
 
-function addPendExp(ket = '', nominal = '') {
-  const id = ++expCounter;
-  const list = document.getElementById('p-expList');
-  const div = document.createElement('div');
-  div.className = 'input-group input-group-sm mb-2 exp-item';
-  div.dataset.id = id;
-  div.innerHTML = `
-    <input type="text" class="form-control exp-nama" placeholder="Keterangan pengeluaran..." value="${escHtml(ket)}" oninput="markDirty()">
-    <span class="input-group-text">Rp</span>
-    <input type="text" class="form-control text-end-input exp-nominal" placeholder="0" value="${escHtml(nominal ? formatNum(nominal) : '')}" oninput="fmtCur(this); markDirty()" style="max-width:130px">
-    <button class="btn btn-outline-danger" type="button" onclick="this.closest('.exp-item').remove(); markDirty();"><i class="bi bi-x"></i></button>
-  `;
-  list.appendChild(div);
-  calcAll();
+function addApotekExp(ket = '', nominal = '', focusInput = false) {
+  addExpItem('a-expList', addApotekExp, ket, nominal, focusInput);
+}
+
+function addPendExp(ket = '', nominal = '', focusInput = false) {
+  addExpItem('p-expList', addPendExp, ket, nominal, focusInput);
 }
 
 function addLabItem(nominal = '', focusInput = false) {
