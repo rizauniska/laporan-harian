@@ -1090,16 +1090,30 @@ document.addEventListener('DOMContentLoaded', () => {
     `;
 
     // Format angka saat mengetik & update total
+    const ketInp = div.querySelector('.transfer-item-ket');
     const nominalInp = div.querySelector('.transfer-item-nominal');
     nominalInp.addEventListener('input', function () {
       fmtCur(this);
       calcTransferModalTotal();
     });
 
-    // Enter → buat baris baru
+    // Enter pada keterangan → pindah ke nominal (atau tambah baris jika nominal > 0)
+    ketInp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (parseVal(nominalInp.value) <= 0) {
+          nominalInp.focus();
+        } else {
+          addTransferItem('', '', true);
+        }
+      }
+    });
+
+    // Enter pada nominal → buat baris baru hanya jika nilai > 0
     nominalInp.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') {
         e.preventDefault();
+        if (parseVal(this.value) <= 0) return;
         addTransferItem('', '', true);
       }
     });
