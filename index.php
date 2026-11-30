@@ -407,7 +407,7 @@ function confirmDelete(id, tanggal) {
   new bootstrap.Modal(document.getElementById('modalHapus')).show();
 }
 
-function applyPreset(preset) {
+function applyPreset(preset, shouldRender = true) {
   const now = new Date();
   const pad = n => String(n).padStart(2, '0');
   const fmtDate = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -417,7 +417,8 @@ function applyPreset(preset) {
   } else if (preset === 'yesterday') {
     const y = new Date(now); y.setDate(y.getDate()-1); start = end = fmtDate(y);
   } else if (preset === 'this_month') {
-    start = fmtDate(new Date(now.getFullYear(), now.getMonth(), 1)); end = fmtDate(now);
+    start = fmtDate(new Date(now.getFullYear(), now.getMonth(), 1));
+    end   = fmtDate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
   } else if (preset === 'last_month') {
     start = fmtDate(new Date(now.getFullYear(), now.getMonth()-1, 1));
     end   = fmtDate(new Date(now.getFullYear(), now.getMonth(), 0));
@@ -426,10 +427,11 @@ function applyPreset(preset) {
   }
   document.getElementById('filterStartDate').value = start;
   document.getElementById('filterEndDate').value   = end;
-  filterAndRender();
+  if (shouldRender) filterAndRender();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  applyPreset('this_month', false);
   loadData();
 
   document.getElementById('btnApplyDateFilter').addEventListener('click', filterAndRender);
