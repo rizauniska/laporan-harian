@@ -159,7 +159,7 @@ class LaporanController
                 $aExpRandom += (float)$pa['nominal'];
             }
             $aTotalExp = $aTransfer + $aExpRandom;
-            $aSaldo    = $aKasAwal + $aCash - $aExpRandom;
+            $aSaldo    = $aKasAwal + $aCash + $aJmDrAliNonProgram - $aExpRandom;
 
             // Pendaftaran
             $pKasAwal       = $pendaftaran ? (float)$pendaftaran['kas_awal'] : 600000;
