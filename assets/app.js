@@ -231,11 +231,12 @@ function addLabItem(nominal = '', focusInput = false) {
   `;
   list.appendChild(div);
 
-  // Enter key → tambah baris baru dan pindah fokus ke input baru
+  // Enter key → tambah baris baru hanya jika nilai > 0
   const inp = div.querySelector('.lab-nominal');
   inp.addEventListener('keydown', function(e) {
     if (e.key === 'Enter') {
       e.preventDefault();
+      if (parseVal(this.value) <= 0) return;
       addLabItem('', true); // buat baris baru dengan autofocus
     }
   });
